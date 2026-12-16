@@ -28,7 +28,7 @@ function loadDocument({ url, image, video }) {
   });
 }
 
-test("reloads the shown image from the document URL when it was requested as the sample", () => {
+test("points an image loaded from the sample URL at the page URL", () => {
   const image = mediaElement(
     "https://cdn.example/img/feed_fullsize/plain/did:plc:artist/bafyimage@jpeg",
   );
@@ -37,13 +37,13 @@ test("reloads the shown image from the document URL when it was requested as the
   assert.equal(image.currentSrc, blobUrl);
 });
 
-test("leaves the shown image alone when its current source is the document URL", () => {
+test("keeps an image loaded from the page URL as it is", () => {
   const image = mediaElement(blobUrl);
   loadDocument({ url: blobUrl, image });
   assert.deepEqual(image.steps, []);
 });
 
-test("reloads the shown video the same way", () => {
+test("points a video loaded from the playlist URL at the page URL", () => {
   const video = mediaElement(
     "https://video.example/watch/did%3Aplc%3Aartist/bafyvideo/playlist.m3u8",
   );
@@ -51,6 +51,6 @@ test("reloads the shown video the same way", () => {
   assert.deepEqual(video.steps, ["remove src", `set ${blobUrl}`]);
 });
 
-test("does nothing on a document without an image or a video", () => {
+test("leaves a page without an image or a video as it is", () => {
   assert.doesNotThrow(() => loadDocument({ url: blobUrl }));
 });

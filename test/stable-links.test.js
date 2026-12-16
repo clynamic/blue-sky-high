@@ -80,7 +80,7 @@ test("looks a handle up once across the page load and later URL changes", async 
   assert.equal(page.location.href, "https://bsky.app/profile/did:plc:artist/followers");
 });
 
-test("its own rewrite triggers no second lookup and no second rewrite", async () => {
+test("ignores the URL change its own rewrite causes", async () => {
   const page = loadPage("https://bsky.app/profile/artist.example/post/3abc", {
     "artist.example": "did:plc:artist",
   });
@@ -115,7 +115,7 @@ test("rewrites a feed URL under a profile and keeps the rest of the path", async
   assert.equal(page.location.href, "https://bsky.app/profile/did:plc:artist/feed/art");
 });
 
-test("leaves a URL that already carries a DID alone and makes no lookup", async () => {
+test("leaves a URL with a DID alone and skips the lookup", async () => {
   const page = loadPage("https://bsky.app/profile/did:plc:artist/post/3abc", {
     "artist.example": "did:plc:artist",
   });
@@ -124,7 +124,7 @@ test("leaves a URL that already carries a DID alone and makes no lookup", async 
   assert.deepEqual(page.replacedWith, []);
 });
 
-test("leaves a URL alone when the handle does not resolve, and retries on the next visit", async () => {
+test("leaves a URL alone when the handle fails to resolve, and retries on the next visit", async () => {
   const directory = {};
   const page = loadPage("https://bsky.app/profile/gone.example", directory);
   await settle();
@@ -143,7 +143,7 @@ test("leaves a URL alone when the network fails", async () => {
   assert.equal(page.location.href, "https://bsky.app/profile/artist.example");
 });
 
-test("does not rewrite when the page moved on during the lookup", async () => {
+test("leaves the URL alone when the page moves on during the lookup", async () => {
   const page = loadPage("https://bsky.app/profile/artist.example", {
     "artist.example": "did:plc:artist",
     "other.example": "did:plc:other",

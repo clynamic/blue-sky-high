@@ -74,21 +74,21 @@ function responseHeadersFor(url) {
     .flatMap((rule) => rule.action.responseHeaders);
 }
 
-test("redirects a full size sample with a format suffix to the blob on bsky.social", () => {
+test("redirects a full size sample with a format suffix to its file on bsky.social", () => {
   assert.equal(
     redirectFor(`https://cdn.bsky.app/img/feed_fullsize/plain/${sampleDid}/${sampleCid}@jpeg`),
     sampleBlob,
   );
 });
 
-test("redirects a thumbnail sample without a suffix to the same blob", () => {
+test("redirects a bare thumbnail sample to the same file", () => {
   assert.equal(
     redirectFor(`https://cdn.bsky.app/img/feed_thumbnail/plain/${sampleDid}/${sampleCid}`),
     sampleBlob,
   );
 });
 
-test("redirects a webp and a png sample to the same blob", () => {
+test("redirects a webp and a png sample to the same file", () => {
   assert.equal(
     redirectFor(`https://cdn.bsky.app/img/feed_fullsize/plain/${sampleDid}/${sampleCid}@webp`),
     sampleBlob,
@@ -99,7 +99,7 @@ test("redirects a webp and a png sample to the same blob", () => {
   );
 });
 
-test("redirects a sample whose suffix is upper case, as browsers match case insensitively", () => {
+test("redirects a sample with an upper case suffix, which browsers match case insensitively", () => {
   assert.equal(
     redirectFor(`https://cdn.bsky.app/img/feed_fullsize/plain/${sampleDid}/${sampleCid}@JPEG`),
     sampleBlob,
@@ -124,14 +124,14 @@ test("leaves avatars and banners alone", () => {
   );
 });
 
-test("redirects a video playlist to the blob with the DID still percent encoded", () => {
+test("redirects a video playlist to its file and keeps the DID percent encoded", () => {
   assert.equal(
     redirectFor(`https://video.bsky.app/watch/${videoDid}/${videoCid}/playlist.m3u8`),
     videoBlob,
   );
 });
 
-test("redirects a rendition playlist with a session query to the same blob", () => {
+test("redirects a rendition playlist to the same file and drops its session query", () => {
   assert.equal(
     redirectFor(
       `https://video.bsky.app/watch/${videoDid}/${videoCid}/720p/video.m3u8?session_id=abc`,
@@ -159,12 +159,12 @@ const inlineHeaders = [
   { header: "location", operation: "remove" },
 ];
 
-test("shows getBlob inline from a PDS host with a sandbox that keeps its origin, media from any https host, lookups on plc.directory, the blob cached and the tab held at the getBlob URL", () => {
+test("shows a file from a PDS inline in a sandbox, keeps the tab on its URL and caches it for a day", () => {
   const pdsUrl = `https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=${sampleDid}&cid=${sampleCid}`;
   assert.deepEqual(responseHeadersFor(pdsUrl), inlineHeaders);
 });
 
-test("labels getBlob answers from bsky.social as plain text on top of the PDS headers, so Firefox shows its errors as a page", () => {
+test("labels bsky.social answers as plain text on top of the PDS headers, so Firefox opens its errors as a page", () => {
   assert.deepEqual(responseHeadersFor(sampleBlob), [
     ...inlineHeaders,
     { header: "content-type", operation: "set", value: "text/plain" },
@@ -187,7 +187,7 @@ test("leaves headers alone on other bsky.social, bsky.network and cdn responses"
   );
 });
 
-test("every rule applies to top level navigations only", () => {
+test("rules apply to top level navigations and leave requests inside pages alone", () => {
   for (const rule of rules) {
     assert.deepEqual(rule.condition.resourceTypes, ["main_frame"]);
   }

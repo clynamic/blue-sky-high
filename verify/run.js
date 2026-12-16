@@ -384,7 +384,7 @@ async function closeOtherTabs(driver) {
 }
 
 async function imageChecks(driver, image) {
-  await check("1 sample opens as the blob at its getBlob URL on bsky.social", async () => {
+  await check("1 a sample opens as its file at the bsky.social getBlob URL", async () => {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
     expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), image.blob, "url");
     const media = await shownWidth(driver, image.width);
@@ -394,7 +394,7 @@ async function imageChecks(driver, image) {
     return `${media.contentType} ${media.width}px wide, painted ${paintedAfter}, kept`;
   });
 
-  await check("2 thumbnail, webp, png and bare samples open as the same blob", async () => {
+  await check("2 thumbnail, webp, png and bare samples open as the same file", async () => {
     for (const [variant, suffix] of [
       ["feed_thumbnail", "@jpeg"],
       ["feed_fullsize", "@webp"],
@@ -418,7 +418,7 @@ async function imageChecks(driver, image) {
     return `${expected.size} bytes`;
   });
 
-  await check("5 ten samples open in separate tabs each show their blob", async () => {
+  await check("5 ten samples opened at once in separate tabs show their file", async () => {
     await driver.get("about:blank");
     const handles = [];
     for (let i = 0; i < 10; i++) {
@@ -436,7 +436,7 @@ async function imageChecks(driver, image) {
       : "ten tabs loading at once";
   });
 
-  await check("6 images inside bsky.app still load as CDN samples", async () => {
+  await check("6 images inside bsky.app load as CDN samples", async () => {
     await driver.get(image.postWithDid);
     const picture = await driver.wait(
       until.elementLocated(
@@ -476,24 +476,21 @@ async function imageChecks(driver, image) {
     return `${media.contentType} ${media.width}px wide`;
   });
 
-  await check("8 copy image address yields the getBlob URL", async () => {
+  await check("8 copy image address gives the getBlob URL", async () => {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
     const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
     const imageSource = () => driver.executeScript("return document.images[0].currentSrc");
     expectEqual(await imageSource(), shown, "image source at load");
   });
 
-  await check(
-    "44 a getBlob URL on the PDS host, as earlier versions left it, shows the blob",
-    async () => {
-      const onPds = `${image.pds}/xrpc/com.atproto.sync.getBlob?did=${image.did}&cid=${image.cid}`;
-      await driver.get(onPds);
-      expectEqual(await urlAfterSettling(driver), onPds, "url");
-      const media = await shownWidth(driver, image.width);
-      expectNoDownload();
-      return `${media.contentType} ${media.width}px wide`;
-    },
-  );
+  await check("44 a getBlob URL on the PDS shows its file", async () => {
+    const onPds = `${image.pds}/xrpc/com.atproto.sync.getBlob?did=${image.did}&cid=${image.cid}`;
+    await driver.get(onPds);
+    expectEqual(await urlAfterSettling(driver), onPds, "url");
+    const media = await shownWidth(driver, image.width);
+    expectNoDownload();
+    return `${media.contentType} ${media.width}px wide`;
+  });
 
   await check("46 a missing file shows Bluesky's error", async () => {
     await driver.get(`https://cdn.bsky.app/img/feed_fullsize/plain/${image.did}/${missingCid}`);
@@ -520,7 +517,7 @@ async function imageChecks(driver, image) {
 
 async function videoChecks(driver, video) {
   await check(
-    "10 playlist opens as the original video at its getBlob URL on bsky.social",
+    "10 a playlist opens as the original video at the bsky.social getBlob URL",
     async () => {
       await driver.get(video.watch("playlist.m3u8"));
       expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, "url");
@@ -580,7 +577,7 @@ async function videoChecks(driver, video) {
     return `${expected.size} bytes`;
   });
 
-  await check("14 video inside bsky.app still streams from the video CDN", async () => {
+  await check("14 video inside bsky.app streams from the video CDN", async () => {
     await driver.get(video.postWithDid);
     await driver.wait(until.elementLocated(By.css('[data-testid="postThreadScreen"]')), 30000);
     const playlist = video.watch("playlist.m3u8");
@@ -640,7 +637,7 @@ async function linkChecks(driver, image) {
   });
 
   await check(
-    "16 entering at the home feed and moving in-app to a profile and a post gets the DID",
+    "16 moving from the home feed to a profile and a post inside the app gets the DID",
     async () => {
       await driver.get("https://bsky.app/");
       const authorHref = await clickVisible(
@@ -673,12 +670,12 @@ async function linkChecks(driver, image) {
     },
   );
 
-  await check("17 a URL that already carries a DID is left alone", async () => {
+  await check("17 a URL with a DID is left alone", async () => {
     await driver.get(image.postWithDid);
     expectEqual(await urlAfterSettling(driver), image.postWithDid, "url");
   });
 
-  await check("18 a handle that does not resolve keeps its URL", async () => {
+  await check("18 a URL with a handle that fails to resolve stays as it is", async () => {
     const unknown = "https://bsky.app/profile/no-such-handle-for-blue-sky-high.invalid";
     await driver.get(unknown);
     expectEqual(await urlAfterSettling(driver, 5000), unknown, "url");
@@ -687,31 +684,28 @@ async function linkChecks(driver, image) {
 
 async function otherHostChecks(driver) {
   for (const [item, account, where] of [
-    ["35", otherHosts.tngl, "whose request ends in an error on bsky.social"],
-    ["36", otherHosts.eurosky, "which bsky.social still sends to its old Bluesky host"],
+    ["35", otherHosts.tngl, "on tngl.sh, unknown to bsky.social,"],
+    ["36", otherHosts.eurosky, "that moved from Bluesky to eurosky.social"],
   ]) {
-    await check(
-      `${item} an image from an account on ${account.host}, ${where}, shows from its own host`,
-      async () => {
-        await driver.get(
-          `https://cdn.bsky.app/img/feed_fullsize/plain/${account.did}/${account.cid}`,
-        );
-        expectEqual(
-          await urlWhere(driver, (u) => u.startsWith(blobHost)),
-          `${blobHost}/xrpc/com.atproto.sync.getBlob?did=${account.did}&cid=${account.cid}`,
-          "url",
-        );
-        const media = await shownWidth(driver, account.width);
-        const source = await driver.executeScript("return document.images[0].currentSrc");
-        expectEqual(
-          source,
-          `https://${account.host}/xrpc/com.atproto.sync.getBlob?did=${account.did}&cid=${account.cid}`,
-          "image source",
-        );
-        expectNoDownload();
-        return `${media.width}px wide from ${account.host}`;
-      },
-    );
+    await check(`${item} an image of an account ${where} shows from ${account.host}`, async () => {
+      await driver.get(
+        `https://cdn.bsky.app/img/feed_fullsize/plain/${account.did}/${account.cid}`,
+      );
+      expectEqual(
+        await urlWhere(driver, (u) => u.startsWith(blobHost)),
+        `${blobHost}/xrpc/com.atproto.sync.getBlob?did=${account.did}&cid=${account.cid}`,
+        "url",
+      );
+      const media = await shownWidth(driver, account.width);
+      const source = await driver.executeScript("return document.images[0].currentSrc");
+      expectEqual(
+        source,
+        `https://${account.host}/xrpc/com.atproto.sync.getBlob?did=${account.did}&cid=${account.cid}`,
+        "image source",
+      );
+      expectNoDownload();
+      return `${media.width}px wide from ${account.host}`;
+    });
   }
 }
 
