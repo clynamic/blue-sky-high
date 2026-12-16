@@ -60,6 +60,7 @@ Quick file overview:
 - `stable-links.js` turns links into permanent links. Read more about DIDs in the [bluesky docs](https://bsky.network/docs/resolving-identities/).
 - `media-source.js` fixes the `<img />` element in firefox not updating when we redirect. There is a very very old [bugzilla issue](https://bugzilla.mozilla.org/show_bug.cgi?id=311742) for this.
 - `show-media.js` embeds the temporary cloudflare storage image in the page after the redirect is stopped.
+- `other-hosts.js` fetches images from other bluesky instances.
 
 Those are the most important files. Every other file is mostly to make sure things work.
 

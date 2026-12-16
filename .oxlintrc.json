@@ -10,5 +10,13 @@
     "browser": true,
     "node": true
   },
-  "ignorePatterns": ["node_modules", "scratch", "web-ext-artifacts"]
+  "ignorePatterns": ["node_modules", "scratch", "web-ext-artifacts"],
+  "overrides": [
+    {
+      "files": ["other-hosts.js"],
+      "rules": {
+        "no-unused-vars": ["error", { "varsIgnorePattern": "^showFromOtherHost$" }]
+      }
+    }
+  ]
 }

@@ -13,6 +13,21 @@ const longVideo = {
 };
 const missingCid = "bafkreiezt4vadij5ksnwj7edfderpss6jolauavs54x73euzm5yor6b46e";
 
+const otherHosts = {
+  tngl: {
+    did: "did:plc:jn72xozs3hiq3gb4bqr2gzgz",
+    cid: "bafkreibqcuz5ltc5dj6gckrietl6ls635qtiufyj2dpx6gux22mm56xt3q",
+    host: "tngl.sh",
+    width: 1232,
+  },
+  eurosky: {
+    did: "did:plc:aw52t3k3rpbolzkbmnxwhl5v",
+    cid: "bafkreihdxdhroixw5qokaeaxijblocx4tzzyrm64rjjavj6vgrtbsvmpcm",
+    host: "eurosky.social",
+    width: 3833,
+  },
+};
+
 const fixtures = {
   image: {
     did: "did:plc:o55tuozxhqspgx6lz4rhxopc",
@@ -670,6 +685,36 @@ async function linkChecks(driver, image) {
   });
 }
 
+async function otherHostChecks(driver) {
+  for (const [item, account, where] of [
+    ["35", otherHosts.tngl, "whose request ends in an error on bsky.social"],
+    ["36", otherHosts.eurosky, "which bsky.social still sends to its old Bluesky host"],
+  ]) {
+    await check(
+      `${item} an image from an account on ${account.host}, ${where}, shows from its own host`,
+      async () => {
+        await driver.get(
+          `https://cdn.bsky.app/img/feed_fullsize/plain/${account.did}/${account.cid}`,
+        );
+        expectEqual(
+          await urlWhere(driver, (u) => u.startsWith(blobHost)),
+          `${blobHost}/xrpc/com.atproto.sync.getBlob?did=${account.did}&cid=${account.cid}`,
+          "url",
+        );
+        const media = await shownWidth(driver, account.width);
+        const source = await driver.executeScript("return document.images[0].currentSrc");
+        expectEqual(
+          source,
+          `https://${account.host}/xrpc/com.atproto.sync.getBlob?did=${account.did}&cid=${account.cid}`,
+          "image source",
+        );
+        expectNoDownload();
+        return `${media.width}px wide from ${account.host}`;
+      },
+    );
+  }
+}
+
 async function main() {
   const image = await resolveCase(fixtures.image);
   const video = await resolveCase(fixtures.video);
@@ -683,6 +728,7 @@ async function main() {
     await videoChecks(driver, video);
     await expiredVideoChecks(driver);
     await linkChecks(driver, image);
+    await otherHostChecks(driver);
   } finally {
     await driver.quit();
   }

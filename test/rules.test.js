@@ -66,11 +66,12 @@ function redirectFor(url) {
 }
 
 function responseHeadersFor(url) {
-  const rule = rules.find(
-    (candidate) =>
-      candidate.action.type === "modifyHeaders" && matchesCondition(candidate.condition, url),
-  );
-  return rule ? rule.action.responseHeaders : [];
+  return rules
+    .filter(
+      (candidate) =>
+        candidate.action.type === "modifyHeaders" && matchesCondition(candidate.condition, url),
+    )
+    .flatMap((rule) => rule.action.responseHeaders);
 }
 
 test("redirects a full size sample with a format suffix to the blob on bsky.social", () => {
@@ -152,16 +153,22 @@ const inlineHeaders = [
     header: "content-security-policy",
     operation: "set",
     value:
-      "default-src 'none'; img-src https:; media-src https:; connect-src https://bsky.social https://*.bsky.network; sandbox allow-same-origin",
+      "default-src 'none'; img-src https:; media-src https:; connect-src https://bsky.social https://*.bsky.network https://plc.directory; sandbox allow-same-origin",
   },
   { header: "cache-control", operation: "set", value: "private, max-age=86400, immutable" },
   { header: "location", operation: "remove" },
 ];
 
-test("shows getBlob inline from a PDS host and from bsky.social with a sandbox that keeps its origin, media from any https host, the blob cached and the tab held at the getBlob URL", () => {
+test("shows getBlob inline from a PDS host with a sandbox that keeps its origin, media from any https host, lookups on plc.directory, the blob cached and the tab held at the getBlob URL", () => {
   const pdsUrl = `https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=${sampleDid}&cid=${sampleCid}`;
   assert.deepEqual(responseHeadersFor(pdsUrl), inlineHeaders);
-  assert.deepEqual(responseHeadersFor(sampleBlob), inlineHeaders);
+});
+
+test("labels getBlob answers from bsky.social as plain text on top of the PDS headers, so Firefox shows its errors as a page", () => {
+  assert.deepEqual(responseHeadersFor(sampleBlob), [
+    ...inlineHeaders,
+    { header: "content-type", operation: "set", value: "text/plain" },
+  ]);
 });
 
 test("leaves headers alone on other bsky.social, bsky.network and cdn responses", () => {

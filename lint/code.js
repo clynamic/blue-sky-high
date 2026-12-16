@@ -15,6 +15,7 @@ const allowedHosts = new Set([
   "https://bsky.social",
   "https://*.bsky.network",
   "https://public.api.bsky.app",
+  "https://plc.directory",
 ]);
 const forbidden =
   /\beval\(|\bFunction\(|innerHTML|import\(|setTimeout\(\s*["'`]|createElement\(\s*["'`]script/;

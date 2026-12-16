@@ -41,7 +41,7 @@
         {
           "header": "content-security-policy",
           "operation": "set",
-          "value": "default-src 'none'; img-src https:; media-src https:; connect-src https://bsky.social https://*.bsky.network; sandbox allow-same-origin"
+          "value": "default-src 'none'; img-src https:; media-src https:; connect-src https://bsky.social https://*.bsky.network https://plc.directory; sandbox allow-same-origin"
         },
         {
           "header": "cache-control",
@@ -57,6 +57,19 @@
     "condition": {
       "urlFilter": "/xrpc/com.atproto.sync.getBlob?",
       "requestDomains": ["bsky.network", "bsky.social"],
+      "resourceTypes": ["main_frame"]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [{ "header": "content-type", "operation": "set", "value": "text/plain" }]
+    },
+    "condition": {
+      "urlFilter": "/xrpc/com.atproto.sync.getBlob?",
+      "requestDomains": ["bsky.social"],
       "resourceTypes": ["main_frame"]
     }
   }

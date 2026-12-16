@@ -33,7 +33,11 @@ async function fire(element, type) {
   await new Promise(setImmediate);
 }
 
-function loadPage({ images = [], answer = { ok: false, text: blueskyError } } = {}) {
+function loadPage({
+  images = [],
+  answer = { ok: false, text: blueskyError },
+  otherHostUrl = null,
+} = {}) {
   const clock = { now: 0 };
   const fetched = [];
   const document = {
@@ -57,7 +61,16 @@ function loadPage({ images = [], answer = { ok: false, text: blueskyError } } = 
     return { ok: answer.ok, body: { cancel: () => {} }, text: async () => answer.text };
   };
   const Date = { now: () => clock.now };
-  vm.runInNewContext(script, { location: { href: blobUrl }, document, URL, fetch, Date });
+  const showFromOtherHost = (showMedia) =>
+    otherHostUrl ? showMedia(otherHostUrl) : Promise.reject(new Error("no other host"));
+  vm.runInNewContext(script, {
+    location: { href: blobUrl },
+    document,
+    URL,
+    fetch,
+    Date,
+    showFromOtherHost,
+  });
   return { document, clock, fetched, shown: () => document.body.children[0] };
 }
 
@@ -110,7 +123,16 @@ test("keeps a video that fails within 30 seconds of loading as it is", async () 
   assert.equal(page.shown(), clip);
 });
 
-test("shows Bluesky's answer under the page's title when the file loads as neither image nor video", async () => {
+test("shows the file from another host when it fails to load from Bluesky", async () => {
+  const page = loadPage({ otherHostUrl: "https://other.example/blob" });
+  await fire(page.shown(), "error");
+  await fire(page.shown(), "error");
+  assert.equal(page.shown().tag, "img");
+  assert.equal(page.shown().src, "https://other.example/blob");
+  assert.deepEqual(page.fetched, []);
+});
+
+test("shows Bluesky's answer under the page's title when no host has the file as image or video", async () => {
   const page = loadPage();
   await fire(page.shown(), "error");
   await fire(page.shown(), "error");
@@ -121,7 +143,7 @@ test("shows Bluesky's answer under the page's title when the file loads as neith
   assert.equal(page.document.title, "bsky.social");
 });
 
-test("says the file cannot be shown when it exists but loads as neither image nor video", async () => {
+test("says the file cannot be shown when it exists but no host has it as image or video", async () => {
   const page = loadPage({ answer: { ok: true, text: "the file's bytes" } });
   await fire(page.shown(), "error");
   await fire(page.shown(), "error");

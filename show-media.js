@@ -73,7 +73,9 @@ function showBlob() {
     display: "flex",
     background: "#0e0e0e",
   });
-  showMedia(location.href).catch(() => showAnswer(title));
+  showMedia(location.href)
+    .catch(() => showFromOtherHost(showMedia))
+    .catch(() => showAnswer(title));
 }
 
 const hasMedia = document.images.length > 0 || document.querySelector("video") !== null;
