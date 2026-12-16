@@ -272,7 +272,7 @@ async function expectStaysPainted(driver, expectedWidth, graceMillis) {
   return `${firstPainted[0]} ms after load, ${widths.length} samples`;
 }
 
-async function hashFetchedByBrowser(driver, url) {
+async function bytesFetchedByBrowser(driver, url) {
   await driver.get("about:blank");
   const base64 = await driver.executeAsyncScript(
     `
@@ -292,12 +292,19 @@ async function hashFetchedByBrowser(driver, url) {
   if (base64.startsWith("error:")) {
     throw new Error(base64);
   }
-  return crypto.createHash("sha256").update(Buffer.from(base64, "base64")).digest("hex");
+  return Buffer.from(base64, "base64");
 }
 
-async function fetchedHash(url) {
-  const bytes = Buffer.from(await (await fetch(url)).arrayBuffer());
-  return { hash: crypto.createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
+function cidOf(bytes) {
+  const digest = crypto.createHash("sha256").update(bytes).digest();
+  const raw = Buffer.concat([Buffer.from([0x01, 0x55, 0x12, 0x20]), digest]);
+  const bits = [...raw].map((byte) => byte.toString(2).padStart(8, "0")).join("");
+  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
+  let cid = "b";
+  for (let i = 0; i < bits.length; i += 5) {
+    cid += alphabet[parseInt(bits.slice(i, i + 5).padEnd(5, "0"), 2)];
+  }
+  return cid;
 }
 
 function documentLoadedAt(driver) {
@@ -401,6 +408,7 @@ async function imageChecks(driver, image) {
       ["feed_fullsize", "@png"],
       ["feed_fullsize", ""],
     ]) {
+      await driver.get("about:blank");
       await driver.get(image.sample(variant, suffix));
       expectEqual(
         await urlWhere(driver, (u) => u.startsWith(blobHost)),
@@ -410,12 +418,13 @@ async function imageChecks(driver, image) {
     }
   });
 
-  await check("4 the URL shown serves the same bytes the harness downloaded", async () => {
+  await check("4 the URL shown serves the file its CID names", async () => {
+    await driver.get("about:blank");
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
     const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
-    const expected = await fetchedHash(shown);
-    expectEqual(await hashFetchedByBrowser(driver, shown), expected.hash, "sha256");
-    return `${expected.size} bytes`;
+    const bytes = await bytesFetchedByBrowser(driver, shown);
+    expectEqual(cidOf(bytes), new URL(shown).searchParams.get("cid"), "CID of the bytes");
+    return `${bytes.length} bytes`;
   });
 
   await check("5 ten samples opened at once in separate tabs show their file", async () => {
@@ -536,6 +545,7 @@ async function videoChecks(driver, video) {
 
   await check("11 rendition playlists open as the same video", async () => {
     for (const file of ["720p/video.m3u8", "360p/video.m3u8"]) {
+      await driver.get("about:blank");
       await driver.get(video.watch(file));
       expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, file);
     }
@@ -569,12 +579,13 @@ async function videoChecks(driver, video) {
     return "Bluesky serves the thumbnail as a download, and it arrived under its own name";
   });
 
-  await check("13 the video URL shown serves the same bytes the harness downloaded", async () => {
+  await check("13 the video URL shown serves the file its CID names", async () => {
+    await driver.get("about:blank");
     await driver.get(video.watch("playlist.m3u8"));
     const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
-    const expected = await fetchedHash(shown);
-    expectEqual(await hashFetchedByBrowser(driver, shown), expected.hash, "sha256");
-    return `${expected.size} bytes`;
+    const bytes = await bytesFetchedByBrowser(driver, shown);
+    expectEqual(cidOf(bytes), new URL(shown).searchParams.get("cid"), "CID of the bytes");
+    return `${bytes.length} bytes`;
   });
 
   await check("14 video inside bsky.app streams from the video CDN", async () => {
