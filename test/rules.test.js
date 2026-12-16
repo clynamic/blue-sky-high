@@ -14,7 +14,19 @@ function filterFlags(condition) {
   return condition.isUrlFilterCaseSensitive ? "" : "i";
 }
 
+const modelledKeys = new Set([
+  "regexFilter",
+  "urlFilter",
+  "isUrlFilterCaseSensitive",
+  "requestDomains",
+  "resourceTypes",
+]);
+
 function matchesCondition(condition, url) {
+  const unmodelled = Object.keys(condition).filter((key) => !modelledKeys.has(key));
+  if (unmodelled.length) {
+    throw new Error(`condition keys ${unmodelled.join(", ")} are not modelled by this simulation`);
+  }
   const host = new URL(url).hostname;
   if (
     condition.regexFilter &&
@@ -140,18 +152,20 @@ const inlineHeaders = [
     header: "content-security-policy",
     operation: "set",
     value:
-      "default-src 'none'; img-src https://*.bsky.network https://bsky.social; media-src https://*.bsky.network https://bsky.social; sandbox allow-same-origin",
+      "default-src 'none'; img-src https:; media-src https:; connect-src https://bsky.social https://*.bsky.network; sandbox allow-same-origin",
   },
   { header: "cache-control", operation: "set", value: "private, max-age=86400, immutable" },
+  { header: "location", operation: "remove" },
 ];
 
-test("shows getBlob inline from a PDS host and from bsky.social with a sandbox that keeps its origin, media allowed and the blob cached", () => {
+test("shows getBlob inline from a PDS host and from bsky.social with a sandbox that keeps its origin, media from any https host, the blob cached and the tab held at the getBlob URL", () => {
   const pdsUrl = `https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=${sampleDid}&cid=${sampleCid}`;
   assert.deepEqual(responseHeadersFor(pdsUrl), inlineHeaders);
   assert.deepEqual(responseHeadersFor(sampleBlob), inlineHeaders);
 });
 
-test("leaves headers alone on other bsky.network and cdn responses", () => {
+test("leaves headers alone on other bsky.social, bsky.network and cdn responses", () => {
+  assert.deepEqual(responseHeadersFor("https://bsky.social/oauth/authorize?client_id=x"), []);
   assert.deepEqual(
     responseHeadersFor(
       "https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getRepo?did=x",

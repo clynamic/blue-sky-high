@@ -7,6 +7,12 @@ const firefox = require("selenium-webdriver/firefox");
 const chrome = require("selenium-webdriver/chrome");
 const geckodriver = require("geckodriver");
 
+const longVideo = {
+  did: "did:plc:eclio37ymobqex2ncko63h4r",
+  cid: "bafkreicxbuc3pve7vg4nnbyyiau2rhmyhbk5hjo4k6wkef4ux4i7whbmra",
+};
+const missingCid = "bafkreiezt4vadij5ksnwj7edfderpss6jolauavs54x73euzm5yor6b46e";
+
 const fixtures = {
   image: {
     did: "did:plc:o55tuozxhqspgx6lz4rhxopc",
@@ -22,6 +28,7 @@ const fixtures = {
   },
 };
 
+const blobHost = "https://bsky.social";
 const root = path.resolve(__dirname, "..");
 const target = valueOfFlag("--target") ?? "firefox";
 const headed = process.argv.includes("--headed");
@@ -73,7 +80,8 @@ async function resolveCase(fixture) {
   const profile = await fetchJson(
     `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${fixture.did}`,
   );
-  const blobFor = (did) => `${pds}/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${fixture.cid}`;
+  const blobFor = (did) =>
+    `${blobHost}/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${fixture.cid}`;
   return {
     ...fixture,
     pds,
@@ -361,9 +369,9 @@ async function closeOtherTabs(driver) {
 }
 
 async function imageChecks(driver, image) {
-  await check("1 sample opens as the blob at the PDS URL", async () => {
+  await check("1 sample opens as the blob at its getBlob URL on bsky.social", async () => {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
-    expectEqual(await urlWhere(driver, (u) => u.startsWith(image.pds)), image.blob, "url");
+    expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), image.blob, "url");
     const media = await shownWidth(driver, image.width);
     const paintedAfter = await expectStaysPainted(driver, image.width, 100);
     expectNoDownload();
@@ -380,7 +388,7 @@ async function imageChecks(driver, image) {
     ]) {
       await driver.get(image.sample(variant, suffix));
       expectEqual(
-        await urlWhere(driver, (u) => u.startsWith(image.pds)),
+        await urlWhere(driver, (u) => u.startsWith(blobHost)),
         image.blob,
         `${variant}${suffix}`,
       );
@@ -389,7 +397,7 @@ async function imageChecks(driver, image) {
 
   await check("4 the URL shown serves the same bytes the harness downloaded", async () => {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
-    const shown = await urlWhere(driver, (u) => u.startsWith(image.pds));
+    const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
     const expected = await fetchedHash(shown);
     expectEqual(await hashFetchedByBrowser(driver, shown), expected.hash, "sha256");
     return `${expected.size} bytes`;
@@ -403,7 +411,7 @@ async function imageChecks(driver, image) {
     }
     for (const handle of handles) {
       await driver.switchTo().window(handle);
-      expectEqual(await urlWhere(driver, (u) => u.startsWith(image.pds)), image.blob, "url");
+      expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), image.blob, "url");
       await shownWidth(driver, image.width);
     }
     expectNoDownload();
@@ -455,32 +463,69 @@ async function imageChecks(driver, image) {
 
   await check("8 copy image address yields the getBlob URL", async () => {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
-    const shown = await urlWhere(driver, (u) => u.startsWith(image.pds));
+    const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
     const imageSource = () => driver.executeScript("return document.images[0].currentSrc");
     expectEqual(await imageSource(), shown, "image source at load");
+  });
+
+  await check(
+    "44 a getBlob URL on the PDS host, as earlier versions left it, shows the blob",
+    async () => {
+      const onPds = `${image.pds}/xrpc/com.atproto.sync.getBlob?did=${image.did}&cid=${image.cid}`;
+      await driver.get(onPds);
+      expectEqual(await urlAfterSettling(driver), onPds, "url");
+      const media = await shownWidth(driver, image.width);
+      expectNoDownload();
+      return `${media.contentType} ${media.width}px wide`;
+    },
+  );
+
+  await check("46 a missing file shows Bluesky's error", async () => {
+    await driver.get(`https://cdn.bsky.app/img/feed_fullsize/plain/${image.did}/${missingCid}`);
+    const state = () =>
+      driver.executeScript(
+        "return { text: document.body.innerText, media: document.querySelectorAll('img, video').length }",
+      );
+    try {
+      await driver.wait(async () => (await state()).text.includes("BlobNotFound"), 20000);
+    } catch (error) {
+      throw new Error(`page reads ${JSON.stringify((await state()).text.slice(0, 80))}`, {
+        cause: error,
+      });
+    }
+    expectEqual((await state()).media, 0, "media elements");
+    expectEqual(
+      await driver.getCurrentUrl(),
+      `${blobHost}/xrpc/com.atproto.sync.getBlob?did=${image.did}&cid=${missingCid}`,
+      "url",
+    );
+    return (await state()).text.slice(0, 60);
   });
 }
 
 async function videoChecks(driver, video) {
-  await check("10 playlist opens as the original video at the PDS URL", async () => {
-    await driver.get(video.watch("playlist.m3u8"));
-    expectEqual(await urlWhere(driver, (u) => u.startsWith(video.pds)), video.encodedBlob, "url");
-    const media = await shownWidth(driver, video.width);
-    const paintedAfter = await expectStaysPainted(driver, video.width, 500);
-    expectNoDownload();
-    expectEqual(
-      await driver.executeScript('return document.querySelector("video").currentSrc'),
-      await driver.getCurrentUrl(),
-      "video source",
-    );
-    await screenshot(driver, "item-10");
-    return `${media.contentType} ${media.width}px wide, painted ${paintedAfter}, kept`;
-  });
+  await check(
+    "10 playlist opens as the original video at its getBlob URL on bsky.social",
+    async () => {
+      await driver.get(video.watch("playlist.m3u8"));
+      expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, "url");
+      const media = await shownWidth(driver, video.width);
+      const paintedAfter = await expectStaysPainted(driver, video.width, 500);
+      expectNoDownload();
+      expectEqual(
+        await driver.executeScript('return document.querySelector("video").currentSrc'),
+        await driver.getCurrentUrl(),
+        "video source",
+      );
+      await screenshot(driver, "item-10");
+      return `${media.contentType} ${media.width}px wide, painted ${paintedAfter}, kept`;
+    },
+  );
 
   await check("11 rendition playlists open as the same video", async () => {
     for (const file of ["720p/video.m3u8", "360p/video.m3u8"]) {
       await driver.get(video.watch(file));
-      expectEqual(await urlWhere(driver, (u) => u.startsWith(video.pds)), video.encodedBlob, file);
+      expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, file);
     }
   });
 
@@ -514,7 +559,7 @@ async function videoChecks(driver, video) {
 
   await check("13 the video URL shown serves the same bytes the harness downloaded", async () => {
     await driver.get(video.watch("playlist.m3u8"));
-    const shown = await urlWhere(driver, (u) => u.startsWith(video.pds));
+    const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
     const expected = await fetchedHash(shown);
     expectEqual(await hashFetchedByBrowser(driver, shown), expected.hash, "sha256");
     return `${expected.size} bytes`;
@@ -539,6 +584,33 @@ async function videoChecks(driver, video) {
     expectEqual(answer.url, playlist, "playlist response url");
     expectEqual(answer.firstLine, "#EXTM3U", "playlist first line");
     return "the player's playlist request from bsky.app reaches the video CDN untouched";
+  });
+}
+
+async function expiredVideoChecks(driver) {
+  await check("45 a video skipped ahead after its storage link expired keeps playing", async () => {
+    await driver.get(
+      `https://video.bsky.app/watch/${encodeURIComponent(longVideo.did)}/${longVideo.cid}/playlist.m3u8`,
+    );
+    const clip = (expression) =>
+      driver.executeScript(`const v = document.querySelector("video"); return ${expression};`);
+    await driver.wait(async () => (await clip("v ? v.readyState : 0")) >= 1, 40000);
+    await clip("(v.muted = true, v.pause(), v.currentTime)");
+    await driver.sleep(70000);
+    const skippedTo = await clip(
+      "(v.currentTime = v.duration * 0.9, v.play().catch(() => {}), v.currentTime)",
+    );
+    try {
+      await driver.wait(async () => (await clip("v.currentTime")) > skippedTo + 1, 30000);
+    } catch (error) {
+      throw new Error(
+        `playback stopped: ${JSON.stringify(await clip("{ t: v.currentTime, error: v.error && v.error.code }"))}`,
+        {
+          cause: error,
+        },
+      );
+    }
+    return `plays on from ${Math.round(skippedTo)} s after a 70 s pause`;
   });
 }
 
@@ -609,6 +681,7 @@ async function main() {
   try {
     await imageChecks(driver, image);
     await videoChecks(driver, video);
+    await expiredVideoChecks(driver);
     await linkChecks(driver, image);
   } finally {
     await driver.quit();

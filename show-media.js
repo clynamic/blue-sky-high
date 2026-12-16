@@ -1,0 +1,83 @@
+const unshowable = "This file cannot be shown in the browser.";
+
+function fitted(tag, properties) {
+  const element = Object.assign(document.createElement(tag), properties);
+  Object.assign(element.style, { margin: "auto", maxWidth: "100%", maxHeight: "100%" });
+  return element;
+}
+
+function showVideo(src, resolve, reject) {
+  const clip = fitted("video", { src, controls: true, autoplay: true });
+  let loadedAt = null;
+  clip.addEventListener("loadedmetadata", () => {
+    loadedAt = Date.now();
+    resolve();
+  });
+  clip.addEventListener("error", () => {
+    if (loadedAt === null || Date.now() - loadedAt < 30000) {
+      reject(new Error("the file loads as neither image nor video"));
+      return;
+    }
+    const at = clip.currentTime;
+    loadedAt = null;
+    clip.addEventListener(
+      "loadedmetadata",
+      () => {
+        clip.currentTime = at;
+        clip.play().catch(() => {});
+      },
+      { once: true },
+    );
+    clip.load();
+  });
+  return clip;
+}
+
+function showMedia(src) {
+  return new Promise((resolve, reject) => {
+    const picture = fitted("img", { src });
+    picture.addEventListener("load", resolve);
+    picture.addEventListener("error", () => {
+      picture.replaceWith(showVideo(src, resolve, reject));
+    });
+    document.body.replaceChildren(picture);
+  });
+}
+
+async function blueskyAnswer() {
+  const response = await fetch(location.href);
+  if (response.ok) {
+    response.body?.cancel();
+    return unshowable;
+  }
+  return response.text();
+}
+
+async function showAnswer(title) {
+  const text = await blueskyAnswer().catch(() => unshowable);
+  document.documentElement.removeAttribute("style");
+  document.body.removeAttribute("style");
+  document.body.replaceChildren(
+    Object.assign(document.createElement("pre"), { textContent: text }),
+  );
+  document.title = title;
+}
+
+function showBlob() {
+  const title = document.title;
+  document.title = new URL(location.href).searchParams.get("cid");
+  document.documentElement.style.height = "100%";
+  Object.assign(document.body.style, {
+    margin: "0",
+    height: "100%",
+    display: "flex",
+    background: "#0e0e0e",
+  });
+  showMedia(location.href).catch(() => showAnswer(title));
+}
+
+const hasMedia = document.images.length > 0 || document.querySelector("video") !== null;
+
+if (!hasMedia) {
+  showBlob();
+}

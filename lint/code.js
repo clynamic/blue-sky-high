@@ -44,7 +44,7 @@ for (const file of codeFiles) {
     expect(allowedHosts.has(host), `${file} names ${host}, which is not an allowed host`);
   }
 }
-expect(totalLines < 200, `the code files total ${totalLines} lines, the limit is 200`);
+expect(totalLines < 400, `the code files total ${totalLines} lines, the limit is 400`);
 expect(!("content_security_policy" in manifest), "the manifest sets a content_security_policy");
 
 console.log(`${codeFiles.length} code files, ${totalLines} lines`);

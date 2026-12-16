@@ -41,12 +41,16 @@
         {
           "header": "content-security-policy",
           "operation": "set",
-          "value": "default-src 'none'; img-src https://*.bsky.network https://bsky.social; media-src https://*.bsky.network https://bsky.social; sandbox allow-same-origin"
+          "value": "default-src 'none'; img-src https:; media-src https:; connect-src https://bsky.social https://*.bsky.network; sandbox allow-same-origin"
         },
         {
           "header": "cache-control",
           "operation": "set",
           "value": "private, max-age=86400, immutable"
+        },
+        {
+          "header": "location",
+          "operation": "remove"
         }
       ]
     },

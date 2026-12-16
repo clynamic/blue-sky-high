@@ -56,9 +56,10 @@ You will need to install [node.js v24](https://nodejs.org) and [npm](https://doc
 
 Quick file overview:
 
-- `rules.json` contains the browser redirects for full quality media. Read more about these rules on the [mdn web docs](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/declarativeNetRequest).
+- `rules.json` contains the browser redirects for full quality media. It also stops the bluesky link from redirecting into a cloudflare storage download link. Read more about these rules on the [mdn web docs](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/declarativeNetRequest).
 - `stable-links.js` turns links into permanent links. Read more about DIDs in the [bluesky docs](https://bsky.network/docs/resolving-identities/).
 - `media-source.js` fixes the `<img />` element in firefox not updating when we redirect. There is a very very old [bugzilla issue](https://bugzilla.mozilla.org/show_bug.cgi?id=311742) for this.
+- `show-media.js` embeds the temporary cloudflare storage image in the page after the redirect is stopped.
 
 Those are the most important files. Every other file is mostly to make sure things work.
 
