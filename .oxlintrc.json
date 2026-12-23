@@ -17,6 +17,12 @@
       "rules": {
         "no-unused-vars": ["error", { "varsIgnorePattern": "^showFromOtherHost$" }]
       }
+    },
+    {
+      "files": ["show-media.js"],
+      "rules": {
+        "no-unused-vars": ["error", { "varsIgnorePattern": "^showBlob$" }]
+      }
     }
   ]
 }

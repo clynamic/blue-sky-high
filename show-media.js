@@ -1,7 +1,5 @@
 const unshowable = "This file cannot be shown in the browser.";
 
-const cid = new URL(location.href).searchParams.get("cid");
-
 function fit(element) {
   Object.assign(element.style, { margin: "auto", maxWidth: "100%", maxHeight: "100%" });
 }
@@ -87,20 +85,9 @@ function fillWindow() {
   });
 }
 
-function setTitle() {
-  document.title = cid;
-}
-
 function showBlob(firstTry) {
-  setTitle();
   fillWindow();
   firstTry()
     .catch(() => showFromOtherHost(showMedia))
     .catch(() => showAnswer());
-}
-
-const hasMedia = document.images.length > 0 || document.querySelector("video") !== null;
-
-if (!hasMedia) {
-  showBlob(() => showMedia(location.href));
 }

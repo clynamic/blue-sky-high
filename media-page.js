@@ -1,3 +1,7 @@
+function setTitle() {
+  document.title = new URL(location.href).searchParams.get("cid") ?? "";
+}
+
 function showAsVideo() {
   return new Promise((resolve, reject) => {
     document.body.replaceChildren(showVideo(location.href, resolve, reject));
@@ -34,4 +38,7 @@ if (picture) {
   keepImagePage(picture);
 } else if (clip) {
   keepVideoPage(clip);
+} else {
+  setTitle();
+  showBlob(() => showMedia(location.href));
 }
