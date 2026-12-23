@@ -74,5 +74,18 @@
       "responseHeaders": [{ "header": "content-type" }],
       "excludedResponseHeaders": [{ "header": "content-length", "values": ["0"] }]
     }
+  },
+  {
+    "id": 5,
+    "priority": 2,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [{ "header": "content-type", "operation": "set", "value": "video/mp4" }]
+    },
+    "condition": {
+      "urlFilter": "/xrpc/com.atproto.sync.getBlob?did=did%3A",
+      "requestDomains": ["bsky.social"],
+      "resourceTypes": ["main_frame"]
+    }
   }
 ]

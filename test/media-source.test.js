@@ -58,6 +58,18 @@ test("points a video loaded from the playlist URL at the page URL", () => {
   assert.deepEqual(video.steps, ["remove src", `set ${blobUrl}`]);
 });
 
+test("keeps a video loaded from the page URL as it is", () => {
+  const video = Object.assign(mediaElement(blobUrl), { videoWidth: 640 });
+  loadDocument({ url: blobUrl, video });
+  assert.deepEqual(video.steps, []);
+});
+
+test("reloads a video that failed to load from the page URL", () => {
+  const video = Object.assign(mediaElement(blobUrl), { videoWidth: 0 });
+  loadDocument({ url: blobUrl, video });
+  assert.deepEqual(video.steps, ["remove src", `set ${blobUrl}`]);
+});
+
 test("leaves a page without an image or a video as it is", () => {
   assert.doesNotThrow(() => loadDocument({ url: blobUrl }));
 });

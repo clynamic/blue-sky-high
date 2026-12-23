@@ -528,6 +528,16 @@ async function imageChecks(driver, image) {
     return `${media.contentType} ${media.width}px wide`;
   });
 
+  await check("47 a sample with a percent encoded DID shows its file", async () => {
+    const encodedDid = encodeURIComponent(image.did);
+    await driver.get(`https://cdn.bsky.app/img/feed_fullsize/plain/${encodedDid}/${image.cid}`);
+    expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), image.encodedBlob, "url");
+    const media = await shownWidth(driver, image.width);
+    expectEqual(media.contentType, "video/mp4", "page type");
+    expectNoDownload();
+    return `${media.contentType} ${media.width}px wide`;
+  });
+
   await check("46 a missing file shows Bluesky's error", async () => {
     await driver.get(`https://cdn.bsky.app/img/feed_fullsize/plain/${image.did}/${missingCid}`);
     const state = () =>
@@ -558,6 +568,8 @@ async function videoChecks(driver, video) {
       await driver.get(video.watch("playlist.m3u8"));
       expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, "url");
       const media = await shownWidth(driver, video.width);
+      expectEqual(media.contentType, "video/mp4", "page type");
+      expectEqual(await driver.getTitle(), video.cid, "title");
       const paintedAfter = await expectStaysPainted(driver, video.width, 500);
       expectNoDownload();
       expectEqual(

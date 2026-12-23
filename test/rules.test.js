@@ -75,13 +75,17 @@ function redirectFor(url) {
 }
 
 function responseHeadersFor(url, answer = { "content-type": "text/html" }) {
-  return rules
+  const headers = rules
     .filter(
       (candidate) =>
         candidate.action.type === "modifyHeaders" &&
         matchesCondition(candidate.condition, url, answer),
     )
+    .toSorted((a, b) => b.priority - a.priority)
     .flatMap((rule) => rule.action.responseHeaders);
+  return headers.filter(
+    ({ header }, index) => headers.findIndex((other) => other.header === header) === index,
+  );
 }
 
 test("redirects a full size sample with a format suffix to its file on bsky.social", () => {
@@ -179,6 +183,11 @@ test("labels bsky.social answers as an image on top of the PDS headers, so brows
     ...inlineHeaders,
     { header: "content-type", operation: "set", value: "image/jpg" },
   ]);
+});
+
+test("labels the address a video playlist redirects to as a video", () => {
+  const label = responseHeadersFor(videoBlob).find(({ header }) => header === "content-type");
+  assert.equal(label.value, "video/mp4");
 });
 
 test("leaves the type of an empty answer alone, as Chromium turns an empty image into a blank page", () => {

@@ -39,7 +39,9 @@ async function fire(element, type) {
 function loadPage({
   pageUrl = blobUrl,
   imagePage = false,
+  videoPage = false,
   firefoxImagePage = false,
+  readyState = 0,
   answer = { ok: false, text: blueskyError },
   otherHostUrl = null,
 } = {}) {
@@ -48,7 +50,7 @@ function loadPage({
   const document = {
     images: [],
     title: "bsky.social",
-    querySelector: () => null,
+    querySelector: (selector) => (selector === "video" && videoPage ? document.clip : null),
     documentElement: { style: {} },
     toString: () => (firefoxImagePage ? "[object ImageDocument]" : "[object HTMLDocument]"),
     body: { style: {}, children: ["Found. Redirecting to the PDS"] },
@@ -62,6 +64,10 @@ function loadPage({
     };
   }
   document.createElement = (tag) => pageElement(tag, document);
+  if (videoPage) {
+    document.clip = Object.assign(pageElement("video", document), { readyState });
+    document.body.children = [document.clip];
+  }
   if (imagePage) {
     document.images = [pageElement("img", document)];
     document.body.children = [...document.images];
@@ -196,28 +202,65 @@ test("shows the file as a video when it fails twice on an image page", async () 
   assert.equal(page.shown().src, relabelledUrl);
 });
 
-const failEveryLoad = async (page) => {
-  for (let loads = 0; loads < 3; loads++) {
-    await fire(page.shown(), "error");
+test("reloads the video of a video page at its position after its storage link expired", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, videoPage: true });
+  const clip = page.shown();
+  await fire(clip, "loadedmetadata");
+  clip.currentTime = 90;
+  page.clock.now = 31000;
+  await fire(clip, "error");
+  clip.currentTime = 0;
+  await fire(clip, "loadedmetadata");
+  assert.deepEqual(clip.steps, ["load", "play"]);
+  assert.equal(clip.currentTime, 90);
+  assert.equal(page.document.title, "bafyimage");
+});
+
+test("keeps the position of a video that loaded before the script ran", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, videoPage: true, readyState: 1 });
+  const clip = page.shown();
+  clip.currentTime = 90;
+  page.clock.now = 31000;
+  await fire(clip, "error");
+  clip.currentTime = 0;
+  await fire(clip, "loadedmetadata");
+  assert.equal(page.shown(), clip);
+  assert.equal(clip.currentTime, 90);
+});
+
+for (const kind of ["imagePage", "videoPage"]) {
+  const failEveryLoad = async (page) => {
+    for (let loads = 0; loads < 3; loads++) {
+      await fire(page.shown(), "error");
+    }
+  };
+
+  test(`shows the file from another host when every load fails on a page opened as ${kind}`, async () => {
+    const otherHostUrl = "https://other.example/blob";
+    const page = loadPage({ pageUrl: relabelledUrl, [kind]: true, otherHostUrl });
+    await failEveryLoad(page);
+    assert.equal(page.shown().src, otherHostUrl);
+    assert.equal(page.document.body.style.display, "flex");
+  });
+
+  test(`shows Bluesky's answer when every load fails on a page opened as ${kind}`, async () => {
+    const page = loadPage({ pageUrl: relabelledUrl, [kind]: true });
+    await failEveryLoad(page);
+    assert.equal(page.shown().textContent, blueskyError);
+  });
+}
+
+test("shows the file as an image when it fails on a video page", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, videoPage: true });
+  await fire(page.shown(), "error");
+  assert.equal(page.shown().tag, "img");
+  assert.equal(page.shown().src, relabelledUrl);
+});
+
+test("leaves an image page and a video page served by a PDS as they are", () => {
+  for (const kind of ["imagePage", "videoPage"]) {
+    const page = loadPage({ [kind]: true });
+    assert.equal(page.document.title, "bsky.social");
+    assert.deepEqual(page.shown().style, {});
   }
-};
-
-test("shows the file from another host when every load fails on an image page", async () => {
-  const otherHostUrl = "https://other.example/blob";
-  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true, otherHostUrl });
-  await failEveryLoad(page);
-  assert.equal(page.shown().src, otherHostUrl);
-  assert.equal(page.document.body.style.display, "flex");
-});
-
-test("shows Bluesky's answer when every load fails on an image page", async () => {
-  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true });
-  await failEveryLoad(page);
-  assert.equal(page.shown().textContent, blueskyError);
-});
-
-test("leaves an image page served by a PDS as it is", () => {
-  const page = loadPage({ imagePage: true });
-  assert.equal(page.document.title, "bsky.social");
-  assert.deepEqual(page.shown().style, {});
 });

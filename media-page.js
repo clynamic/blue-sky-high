@@ -20,6 +20,19 @@ function keepImagePage(picture) {
   }
 }
 
-if (location.host === "bsky.social" && document.images.length > 0) {
-  keepImagePage(document.images[0]);
+function keepVideoPage(clip) {
+  setTitle();
+  new Promise((resolve, reject) => {
+    keepPlaying(clip, resolve, reject);
+  }).catch(() => showBlob(() => showMedia(location.href)));
+}
+
+if (location.host === "bsky.social") {
+  const picture = document.images[0];
+  const clip = document.querySelector("video");
+  if (picture) {
+    keepImagePage(picture);
+  } else if (clip) {
+    keepVideoPage(clip);
+  }
 }

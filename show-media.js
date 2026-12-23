@@ -12,13 +12,16 @@ function fitted(tag, properties) {
   return element;
 }
 
-function showVideo(src, resolve, reject) {
-  const clip = fitted("video", { src, controls: true, autoplay: true });
+function keepPlaying(clip, resolve, reject) {
   let loadedAt = null;
-  clip.addEventListener("loadedmetadata", () => {
+  const loaded = () => {
     loadedAt = Date.now();
     resolve();
-  });
+  };
+  clip.addEventListener("loadedmetadata", loaded);
+  if (clip.readyState > 0) {
+    loaded();
+  }
   clip.addEventListener("error", () => {
     if (loadedAt === null || Date.now() - loadedAt < 30000) {
       reject(new Error("the file loads as neither image nor video"));
@@ -36,6 +39,11 @@ function showVideo(src, resolve, reject) {
     );
     clip.load();
   });
+}
+
+function showVideo(src, resolve, reject) {
+  const clip = fitted("video", { src, controls: true, autoplay: true });
+  keepPlaying(clip, resolve, reject);
   return clip;
 }
 
