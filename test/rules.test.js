@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const rules = require("../rules.json");
+const { host_permissions: hostPermissions } = require("../manifest.json");
 
 const sampleDid = "did:plc:o55tuozxhqspgx6lz4rhxopc";
 const sampleCid = "bafkreiezt3vadij5ksnwj7edfderpss6jolauavs54x73euzm5yor6b46e";
@@ -154,6 +156,27 @@ test("redirects a rendition playlist to the same file and drops its session quer
   );
 });
 
+test("redirects a file address on a PDS to the same file on bsky.social", () => {
+  const pds = "https://pholiota.us-west.host.bsky.network";
+  for (const blob of [sampleBlob, videoBlob]) {
+    assert.equal(redirectFor(blob.replace("https://bsky.social", pds)), blob);
+  }
+});
+
+test("leaves file addresses on bsky.social and other hosts and other PDS addresses alone", () => {
+  assert.equal(redirectFor(sampleBlob), null);
+  assert.equal(redirectFor(sampleBlob.replace("bsky.social", "tngl.sh")), null);
+  assert.equal(redirectFor(sampleBlob.replace("bsky.social", "relay.bsky.network")), null);
+  const onPds = sampleBlob.replace("bsky.social", "pholiota.us-west.host.bsky.network");
+  assert.equal(redirectFor(`https://elsewhere.example/?next=${onPds}`), null);
+  assert.equal(
+    redirectFor(
+      "https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getRepo?did=did:plc:x",
+    ),
+    null,
+  );
+});
+
 test("leaves the video thumbnail alone", () => {
   assert.equal(
     redirectFor(`https://video.bsky.app/watch/${videoDid}/${videoCid}/thumbnail.jpg`),
@@ -172,22 +195,10 @@ const inlineHeaders = [
   { header: "cache-control", operation: "set", value: "private, max-age=86400, immutable" },
   { header: "location", operation: "remove" },
 ];
+const imageLabel = { header: "content-type", operation: "set", value: "image/jpg" };
 
-test("shows a file from a PDS inline in a sandbox, keeps the tab on its URL and caches it for a day", () => {
-  const pdsUrl = `https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=${sampleDid}&cid=${sampleCid}`;
-  assert.deepEqual(responseHeadersFor(pdsUrl), inlineHeaders);
-});
-
-test("labels bsky.social answers as an image on top of the PDS headers, so browsers open them as an image page", () => {
-  assert.deepEqual(responseHeadersFor(sampleBlob), [
-    ...inlineHeaders,
-    { header: "content-type", operation: "set", value: "image/jpg" },
-  ]);
-});
-
-test("labels the address a video playlist redirects to as a video", () => {
-  const label = responseHeadersFor(videoBlob).find(({ header }) => header === "content-type");
-  assert.equal(label.value, "video/mp4");
+test("shows a file from bsky.social inline in a sandbox as an image page, keeps the tab on its URL and caches it for a day", () => {
+  assert.deepEqual(responseHeadersFor(sampleBlob), [...inlineHeaders, imageLabel]);
 });
 
 test("leaves the type of an empty answer alone, as Chromium turns an empty image into a blank page", () => {
@@ -196,11 +207,9 @@ test("leaves the type of an empty answer alone, as Chromium turns an empty image
   }
 });
 
-test("leaves the type of files on a PDS alone", () => {
-  for (const did of [sampleDid, videoDid]) {
-    const url = `https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${sampleCid}`;
-    assert.deepEqual(responseHeadersFor(url), inlineHeaders);
-  }
+test("labels the address a video playlist redirects to as a video", () => {
+  const label = responseHeadersFor(videoBlob).find(({ header }) => header === "content-type");
+  assert.equal(label.value, "video/mp4");
 });
 
 test("leaves headers alone on other bsky.social, bsky.network and cdn responses", () => {
@@ -217,6 +226,21 @@ test("leaves headers alone on other bsky.social, bsky.network and cdn responses"
     ),
     [],
   );
+});
+
+test("the extension has permission for the addresses its rules handle", () => {
+  for (const url of [
+    `https://cdn.bsky.app/img/feed_fullsize/plain/${sampleDid}/${sampleCid}@jpeg`,
+    `https://video.bsky.app/watch/${videoDid}/${videoCid}/playlist.m3u8`,
+    sampleBlob.replace("bsky.social", "pholiota.us-west.host.bsky.network"),
+    sampleBlob,
+  ]) {
+    const { origin } = new URL(url);
+    assert.ok(
+      hostPermissions.some((pattern) => path.matchesGlob(`${origin}/`, pattern.slice(0, -1))),
+      origin,
+    );
+  }
 });
 
 test("rules apply to top level navigations and leave requests inside pages alone", () => {

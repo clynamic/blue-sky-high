@@ -519,11 +519,12 @@ async function imageChecks(driver, image) {
     expectEqual(await imageSource(), shown, "image source at load");
   });
 
-  await check("44 a getBlob URL on the PDS shows its file", async () => {
-    const onPds = `${image.pds}/xrpc/com.atproto.sync.getBlob?did=${image.did}&cid=${image.cid}`;
-    await driver.get(onPds);
-    expectEqual(await urlAfterSettling(driver), onPds, "url");
+  await check("44 a getBlob URL on the PDS opens as the same file on bsky.social", async () => {
+    await driver.get("about:blank");
+    await driver.get(image.blob.replace(blobHost, image.pds));
+    expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), image.blob, "url");
     const media = await shownWidth(driver, image.width);
+    expectEqual(media.contentType, "image/jpg", "page type");
     expectNoDownload();
     return `${media.contentType} ${media.width}px wide`;
   });
@@ -650,6 +651,19 @@ async function videoChecks(driver, video) {
 }
 
 async function missingVideoChecks(driver, video) {
+  await check(
+    "49 a video's getBlob URL on the PDS opens as the same file on bsky.social",
+    async () => {
+      await driver.get("about:blank");
+      await driver.get(video.encodedBlob.replace(blobHost, video.pds));
+      expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, "url");
+      const media = await shownWidth(driver, video.width);
+      expectEqual(media.contentType, "video/mp4", "page type");
+      expectNoDownload();
+      return `${media.contentType} ${media.width}px wide`;
+    },
+  );
+
   await check("48 a missing video shows Bluesky's error in light text on a dark page", async () => {
     await driver.get(video.watch("playlist.m3u8").replace(video.cid, missingCid));
     const answer = await driver.wait(until.elementLocated(By.css("pre")), 20000);

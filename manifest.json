@@ -35,10 +35,7 @@
       "js": ["stable-links.js"]
     },
     {
-      "matches": [
-        "https://*.bsky.network/xrpc/com.atproto.sync.getBlob*",
-        "https://bsky.social/xrpc/com.atproto.sync.getBlob*"
-      ],
+      "matches": ["https://bsky.social/xrpc/com.atproto.sync.getBlob*"],
       "js": ["media-source.js", "other-hosts.js", "show-media.js", "media-page.js"]
     }
   ],

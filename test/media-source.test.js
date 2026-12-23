@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const script = fs.readFileSync(path.join(__dirname, "..", "media-source.js"), "utf8");
 const blobUrl =
-  "https://pds.example/xrpc/com.atproto.sync.getBlob?did=did:plc:artist&cid=bafyimage";
+  "https://bsky.social/xrpc/com.atproto.sync.getBlob?did=did:plc:artist&cid=bafyimage";
 
 function mediaElement(currentSrc, naturalWidth) {
   const element = { currentSrc, naturalWidth, steps: [] };

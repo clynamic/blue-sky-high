@@ -27,12 +27,11 @@ function keepVideoPage(clip) {
   }).catch(() => showBlob(() => showMedia(location.href)));
 }
 
-if (location.host === "bsky.social") {
-  const picture = document.images[0];
-  const clip = document.querySelector("video");
-  if (picture) {
-    keepImagePage(picture);
-  } else if (clip) {
-    keepVideoPage(clip);
-  }
+const picture = document.images[0];
+const clip = document.querySelector("video");
+
+if (picture) {
+  keepImagePage(picture);
+} else if (clip) {
+  keepVideoPage(clip);
 }

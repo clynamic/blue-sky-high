@@ -33,11 +33,7 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        {
-          "header": "content-disposition",
-          "operation": "set",
-          "value": "inline"
-        },
+        { "header": "content-disposition", "operation": "set", "value": "inline" },
         {
           "header": "content-security-policy",
           "operation": "set",
@@ -48,15 +44,12 @@
           "operation": "set",
           "value": "private, max-age=86400, immutable"
         },
-        {
-          "header": "location",
-          "operation": "remove"
-        }
+        { "header": "location", "operation": "remove" }
       ]
     },
     "condition": {
       "urlFilter": "/xrpc/com.atproto.sync.getBlob?",
-      "requestDomains": ["bsky.network", "bsky.social"],
+      "requestDomains": ["bsky.social"],
       "resourceTypes": ["main_frame"]
     }
   },
@@ -85,6 +78,20 @@
     "condition": {
       "urlFilter": "/xrpc/com.atproto.sync.getBlob?did=did%3A",
       "requestDomains": ["bsky.social"],
+      "resourceTypes": ["main_frame"]
+    }
+  },
+  {
+    "id": 6,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://bsky.social/xrpc/com.atproto.sync.getBlob?\\1"
+      }
+    },
+    "condition": {
+      "regexFilter": "^https://[a-z0-9.-]+\\.host\\.bsky\\.network/xrpc/com\\.atproto\\.sync\\.getBlob\\?(.*)$",
       "resourceTypes": ["main_frame"]
     }
   }

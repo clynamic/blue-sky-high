@@ -258,11 +258,3 @@ test("shows the file as an image when it fails on a video page", async () => {
   assert.equal(page.shown().tag, "img");
   assert.equal(page.shown().src, relabelledUrl);
 });
-
-test("leaves an image page and a video page served by a PDS as they are", () => {
-  for (const kind of ["imagePage", "videoPage"]) {
-    const page = loadPage({ [kind]: true });
-    assert.equal(page.document.title, "bsky.social");
-    assert.deepEqual(page.shown().style, {});
-  }
-});
