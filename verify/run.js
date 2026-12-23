@@ -293,6 +293,15 @@ async function expectClickZooms(driver, fullWidth) {
   await driver.wait(async () => (await shownSize(driver)).fits, 5000);
 }
 
+async function expectBrowsersOwnVideo(driver) {
+  const fittedByUs = await driver.executeScript(
+    'return document.querySelector("video").style.margin === "auto"',
+  );
+  if (fittedByUs) {
+    throw new Error("the video is the extension's own, so the browser's video failed");
+  }
+}
+
 async function bytesFetchedByBrowser(driver, url) {
   await driver.get("about:blank");
   const base64 = await driver.executeAsyncScript(
@@ -516,7 +525,7 @@ async function imageChecks(driver, image) {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
     const shown = await urlWhere(driver, (u) => u.startsWith(blobHost));
     const imageSource = () => driver.executeScript("return document.images[0].currentSrc");
-    expectEqual(await imageSource(), shown, "image source at load");
+    expectEqual((await imageSource()).replace(/#$/, ""), shown, "image source at load");
   });
 
   await check("44 a getBlob URL on the PDS opens as the same file on bsky.social", async () => {
@@ -571,6 +580,7 @@ async function videoChecks(driver, video) {
       const media = await shownWidth(driver, video.width);
       expectEqual(media.contentType, "video/mp4", "page type");
       expectEqual(await driver.getTitle(), video.cid, "title");
+      await expectBrowsersOwnVideo(driver);
       const paintedAfter = await expectStaysPainted(driver, video.width, 500);
       expectNoDownload();
       expectEqual(
@@ -580,6 +590,20 @@ async function videoChecks(driver, video) {
       );
       await screenshot(driver, "item-10");
       return `${media.contentType} ${media.width}px wide, painted ${paintedAfter}, kept`;
+    },
+  );
+
+  await check(
+    "49 a video's getBlob URL on the PDS opens as the same file on bsky.social",
+    async () => {
+      await driver.get("about:blank");
+      await driver.get(video.encodedBlob.replace(blobHost, video.pds));
+      expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, "url");
+      const media = await shownWidth(driver, video.width);
+      expectEqual(media.contentType, "video/mp4", "page type");
+      await expectBrowsersOwnVideo(driver);
+      expectNoDownload();
+      return `${media.contentType} ${media.width}px wide`;
     },
   );
 
@@ -651,19 +675,6 @@ async function videoChecks(driver, video) {
 }
 
 async function missingVideoChecks(driver, video) {
-  await check(
-    "49 a video's getBlob URL on the PDS opens as the same file on bsky.social",
-    async () => {
-      await driver.get("about:blank");
-      await driver.get(video.encodedBlob.replace(blobHost, video.pds));
-      expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), video.encodedBlob, "url");
-      const media = await shownWidth(driver, video.width);
-      expectEqual(media.contentType, "video/mp4", "page type");
-      expectNoDownload();
-      return `${media.contentType} ${media.width}px wide`;
-    },
-  );
-
   await check("48 a missing video shows Bluesky's error in light text on a dark page", async () => {
     await driver.get(video.watch("playlist.m3u8").replace(video.cid, missingCid));
     const answer = await driver.wait(until.elementLocated(By.css("pre")), 20000);
