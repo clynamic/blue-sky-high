@@ -272,6 +272,27 @@ async function expectStaysPainted(driver, expectedWidth, graceMillis) {
   return `${firstPainted[0]} ms after load, ${widths.length} samples`;
 }
 
+function shownSize(driver) {
+  return driver.executeScript(`
+    const { width, height } = document.images[0].getBoundingClientRect();
+    return { width, height, fits: width <= innerWidth && height <= innerHeight };
+  `);
+}
+
+async function expectFitsWindow(driver) {
+  const size = await shownSize(driver);
+  if (!size.fits) {
+    throw new Error(`the image is shown at ${size.width} by ${size.height}, past the window`);
+  }
+}
+
+async function expectClickZooms(driver, fullWidth) {
+  await driver.findElement(By.css("img")).click();
+  await driver.wait(async () => (await shownSize(driver)).width === fullWidth, 5000);
+  await driver.findElement(By.css("img")).click();
+  await driver.wait(async () => (await shownSize(driver)).fits, 5000);
+}
+
 async function bytesFetchedByBrowser(driver, url) {
   await driver.get("about:blank");
   const base64 = await driver.executeAsyncScript(
@@ -395,7 +416,13 @@ async function imageChecks(driver, image) {
     await driver.get(image.sample("feed_fullsize", "@jpeg"));
     expectEqual(await urlWhere(driver, (u) => u.startsWith(blobHost)), image.blob, "url");
     const media = await shownWidth(driver, image.width);
+    expectEqual(media.contentType, "image/jpg", "page type");
     const paintedAfter = await expectStaysPainted(driver, image.width, 100);
+    expectEqual(await driver.getTitle(), fixtures.image.cid, "title");
+    await expectFitsWindow(driver);
+    if (target === "firefox") {
+      await expectClickZooms(driver, image.width);
+    }
     expectNoDownload();
     await screenshot(driver, "item-01");
     return `${media.contentType} ${media.width}px wide, painted ${paintedAfter}, kept`;

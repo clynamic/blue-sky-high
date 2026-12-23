@@ -4,9 +4,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const script = fs.readFileSync(path.join(__dirname, "..", "show-media.js"), "utf8");
+const script = ["show-media.js", "media-page.js"]
+  .map((file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8"))
+  .join("\n");
 const blobUrl =
   "https://pds.example/xrpc/com.atproto.sync.getBlob?did=did:plc:artist&cid=bafyimage";
+const relabelledUrl = blobUrl.replace("pds.example", "bsky.social");
 const blueskyError = '{"error":"BlobNotFound","message":"Blob not found"}';
 
 function pageElement(tag, document) {
@@ -34,17 +37,20 @@ async function fire(element, type) {
 }
 
 function loadPage({
-  images = [],
+  pageUrl = blobUrl,
+  imagePage = false,
+  firefoxImagePage = false,
   answer = { ok: false, text: blueskyError },
   otherHostUrl = null,
 } = {}) {
   const clock = { now: 0 };
   const fetched = [];
   const document = {
-    images,
+    images: [],
     title: "bsky.social",
     querySelector: () => null,
     documentElement: { style: {} },
+    toString: () => (firefoxImagePage ? "[object ImageDocument]" : "[object HTMLDocument]"),
     body: { style: {}, children: ["Found. Redirecting to the PDS"] },
   };
   document.body.replaceChildren = (...children) => {
@@ -56,6 +62,10 @@ function loadPage({
     };
   }
   document.createElement = (tag) => pageElement(tag, document);
+  if (imagePage) {
+    document.images = [pageElement("img", document)];
+    document.body.children = [...document.images];
+  }
   const fetch = async (url) => {
     fetched.push(url);
     return { ok: answer.ok, body: { cancel: () => {} }, text: async () => answer.text };
@@ -64,7 +74,7 @@ function loadPage({
   const showFromOtherHost = (showMedia) =>
     otherHostUrl ? showMedia(otherHostUrl) : Promise.reject(new Error("no other host"));
   vm.runInNewContext(script, {
-    location: { href: blobUrl },
+    location: new URL(pageUrl),
     document,
     URL,
     fetch,
@@ -132,7 +142,7 @@ test("shows the file from another host when it fails to load from Bluesky", asyn
   assert.deepEqual(page.fetched, []);
 });
 
-test("shows Bluesky's answer under the page's title when no host has the file as image or video", async () => {
+test("shows Bluesky's answer when no host has the file as image or video", async () => {
   const page = loadPage();
   await fire(page.shown(), "error");
   await fire(page.shown(), "error");
@@ -140,7 +150,7 @@ test("shows Bluesky's answer under the page's title when no host has the file as
   assert.equal(page.shown().tag, "pre");
   assert.equal(page.shown().textContent, blueskyError);
   assert.deepEqual(page.document.body.style, {});
-  assert.equal(page.document.title, "bsky.social");
+  assert.equal(page.document.title, "bafyimage");
 });
 
 test("says the file cannot be shown when it exists but no host has it as image or video", async () => {
@@ -150,7 +160,64 @@ test("says the file cannot be shown when it exists but no host has it as image o
   assert.equal(page.shown().textContent, "This file cannot be shown in the browser.");
 });
 
-test("leaves a page that shows an image as it is", () => {
-  const page = loadPage({ images: [{ currentSrc: blobUrl }] });
-  assert.deepEqual(page.document.body.children, ["Found. Redirecting to the PDS"]);
+test("titles an image page by its CID, also after the browser titles it on load", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true });
+  assert.equal(page.document.title, "bafyimage");
+  page.document.title = "getBlob (JPEG Image)";
+  await fire(page.shown(), "load");
+  assert.equal(page.document.title, "bafyimage");
+});
+
+test("fits the image of an image page to the window only where the browser does not", () => {
+  const unfitted = loadPage({ pageUrl: relabelledUrl, imagePage: true });
+  assert.deepEqual(unfitted.shown().style, {
+    margin: "auto",
+    maxWidth: "100%",
+    maxHeight: "100%",
+  });
+  assert.equal(unfitted.document.body.style.height, "100%");
+  const fitted = loadPage({ pageUrl: relabelledUrl, imagePage: true, firefoxImagePage: true });
+  assert.deepEqual(fitted.shown().style, {});
+});
+
+test("loads a failed image once more on its page, at an address Firefox does not remember as failed", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true });
+  const picture = page.shown();
+  await fire(picture, "error");
+  assert.equal(page.shown(), picture);
+  assert.equal(picture.src, `${relabelledUrl}#`);
+});
+
+test("shows the file as a video when it fails twice on an image page", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true });
+  await fire(page.shown(), "error");
+  await fire(page.shown(), "error");
+  assert.equal(page.shown().tag, "video");
+  assert.equal(page.shown().src, relabelledUrl);
+});
+
+const failEveryLoad = async (page) => {
+  for (let loads = 0; loads < 3; loads++) {
+    await fire(page.shown(), "error");
+  }
+};
+
+test("shows the file from another host when every load fails on an image page", async () => {
+  const otherHostUrl = "https://other.example/blob";
+  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true, otherHostUrl });
+  await failEveryLoad(page);
+  assert.equal(page.shown().src, otherHostUrl);
+  assert.equal(page.document.body.style.display, "flex");
+});
+
+test("shows Bluesky's answer when every load fails on an image page", async () => {
+  const page = loadPage({ pageUrl: relabelledUrl, imagePage: true });
+  await failEveryLoad(page);
+  assert.equal(page.shown().textContent, blueskyError);
+});
+
+test("leaves an image page served by a PDS as it is", () => {
+  const page = loadPage({ imagePage: true });
+  assert.equal(page.document.title, "bsky.social");
+  assert.deepEqual(page.shown().style, {});
 });

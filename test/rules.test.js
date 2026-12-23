@@ -20,9 +20,11 @@ const modelledKeys = new Set([
   "isUrlFilterCaseSensitive",
   "requestDomains",
   "resourceTypes",
+  "responseHeaders",
+  "excludedResponseHeaders",
 ]);
 
-function matchesCondition(condition, url) {
+function matchesCondition(condition, url, answer) {
   const unmodelled = Object.keys(condition).filter((key) => !modelledKeys.has(key));
   if (unmodelled.length) {
     throw new Error(`condition keys ${unmodelled.join(", ")} are not modelled by this simulation`);
@@ -48,6 +50,13 @@ function matchesCondition(condition, url) {
   ) {
     return false;
   }
+  const { responseHeaders: needed = [], excludedResponseHeaders: excluded = [] } = condition;
+  if (needed.length > 0 && !needed.some(({ header }) => header in answer)) {
+    return false;
+  }
+  if (excluded.some(({ header, values }) => values.includes(answer[header]))) {
+    return false;
+  }
   return true;
 }
 
@@ -65,11 +74,12 @@ function redirectFor(url) {
   );
 }
 
-function responseHeadersFor(url) {
+function responseHeadersFor(url, answer = { "content-type": "text/html" }) {
   return rules
     .filter(
       (candidate) =>
-        candidate.action.type === "modifyHeaders" && matchesCondition(candidate.condition, url),
+        candidate.action.type === "modifyHeaders" &&
+        matchesCondition(candidate.condition, url, answer),
     )
     .flatMap((rule) => rule.action.responseHeaders);
 }
@@ -164,11 +174,24 @@ test("shows a file from a PDS inline in a sandbox, keeps the tab on its URL and 
   assert.deepEqual(responseHeadersFor(pdsUrl), inlineHeaders);
 });
 
-test("labels bsky.social answers as plain text on top of the PDS headers, so Firefox opens its errors as a page", () => {
+test("labels bsky.social answers as an image on top of the PDS headers, so browsers open them as an image page", () => {
   assert.deepEqual(responseHeadersFor(sampleBlob), [
     ...inlineHeaders,
-    { header: "content-type", operation: "set", value: "text/plain" },
+    { header: "content-type", operation: "set", value: "image/jpg" },
   ]);
+});
+
+test("leaves the type of an empty answer alone, as Chromium turns an empty image into a blank page", () => {
+  for (const answer of [{}, { "content-type": "text/plain", "content-length": "0" }]) {
+    assert.deepEqual(responseHeadersFor(sampleBlob, answer), inlineHeaders);
+  }
+});
+
+test("leaves the type of files on a PDS alone", () => {
+  for (const did of [sampleDid, videoDid]) {
+    const url = `https://pholiota.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${sampleCid}`;
+    assert.deepEqual(responseHeadersFor(url), inlineHeaders);
+  }
 });
 
 test("leaves headers alone on other bsky.social, bsky.network and cdn responses", () => {

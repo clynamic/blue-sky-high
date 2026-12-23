@@ -1,8 +1,14 @@
 const unshowable = "This file cannot be shown in the browser.";
 
+const cid = new URL(location.href).searchParams.get("cid");
+
+function fit(element) {
+  Object.assign(element.style, { margin: "auto", maxWidth: "100%", maxHeight: "100%" });
+}
+
 function fitted(tag, properties) {
   const element = Object.assign(document.createElement(tag), properties);
-  Object.assign(element.style, { margin: "auto", maxWidth: "100%", maxHeight: "100%" });
+  fit(element);
   return element;
 }
 
@@ -53,19 +59,15 @@ async function blueskyAnswer() {
   return response.text();
 }
 
-async function showAnswer(title) {
+async function showAnswer() {
   const text = await blueskyAnswer().catch(() => unshowable);
   document.documentElement.removeAttribute("style");
   document.body.removeAttribute("style");
-  document.body.replaceChildren(
-    Object.assign(document.createElement("pre"), { textContent: text }),
-  );
-  document.title = title;
+  const answer = Object.assign(document.createElement("pre"), { textContent: text });
+  document.body.replaceChildren(answer);
 }
 
-function showBlob() {
-  const title = document.title;
-  document.title = new URL(location.href).searchParams.get("cid");
+function fillWindow() {
   document.documentElement.style.height = "100%";
   Object.assign(document.body.style, {
     margin: "0",
@@ -73,13 +75,22 @@ function showBlob() {
     display: "flex",
     background: "#0e0e0e",
   });
-  showMedia(location.href)
+}
+
+function setTitle() {
+  document.title = cid;
+}
+
+function showBlob(firstTry) {
+  setTitle();
+  fillWindow();
+  firstTry()
     .catch(() => showFromOtherHost(showMedia))
-    .catch(() => showAnswer(title));
+    .catch(() => showAnswer());
 }
 
 const hasMedia = document.images.length > 0 || document.querySelector("video") !== null;
 
 if (!hasMedia) {
-  showBlob();
+  showBlob(() => showMedia(location.href));
 }

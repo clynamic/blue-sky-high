@@ -65,12 +65,14 @@
     "priority": 1,
     "action": {
       "type": "modifyHeaders",
-      "responseHeaders": [{ "header": "content-type", "operation": "set", "value": "text/plain" }]
+      "responseHeaders": [{ "header": "content-type", "operation": "set", "value": "image/jpg" }]
     },
     "condition": {
       "urlFilter": "/xrpc/com.atproto.sync.getBlob?",
       "requestDomains": ["bsky.social"],
-      "resourceTypes": ["main_frame"]
+      "resourceTypes": ["main_frame"],
+      "responseHeaders": [{ "header": "content-type" }],
+      "excludedResponseHeaders": [{ "header": "content-length", "values": ["0"] }]
     }
   }
 ]

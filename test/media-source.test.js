@@ -8,8 +8,8 @@ const script = fs.readFileSync(path.join(__dirname, "..", "media-source.js"), "u
 const blobUrl =
   "https://pds.example/xrpc/com.atproto.sync.getBlob?did=did:plc:artist&cid=bafyimage";
 
-function mediaElement(currentSrc) {
-  const element = { currentSrc, steps: [] };
+function mediaElement(currentSrc, naturalWidth) {
+  const element = { currentSrc, naturalWidth, steps: [] };
   Object.defineProperty(element, "src", {
     get: () => element.currentSrc,
     set: (value) => {
@@ -31,14 +31,21 @@ function loadDocument({ url, image, video }) {
 test("points an image loaded from the sample URL at the page URL", () => {
   const image = mediaElement(
     "https://cdn.example/img/feed_fullsize/plain/did:plc:artist/bafyimage@jpeg",
+    1127,
   );
   loadDocument({ url: blobUrl, image });
   assert.deepEqual(image.steps, ["remove src", `set ${blobUrl}`]);
   assert.equal(image.currentSrc, blobUrl);
 });
 
+test("reloads an image that failed to load from the page URL", () => {
+  const image = mediaElement(blobUrl, 0);
+  loadDocument({ url: blobUrl, image });
+  assert.deepEqual(image.steps, ["remove src", `set ${blobUrl}`]);
+});
+
 test("keeps an image loaded from the page URL as it is", () => {
-  const image = mediaElement(blobUrl);
+  const image = mediaElement(blobUrl, 1127);
   loadDocument({ url: blobUrl, image });
   assert.deepEqual(image.steps, []);
 });
