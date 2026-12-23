@@ -148,7 +148,7 @@ test("shows the file from another host when it fails to load from Bluesky", asyn
   assert.deepEqual(page.fetched, []);
 });
 
-test("shows Bluesky's answer when no host has the file as image or video", async () => {
+test("shows Bluesky's answer in light text on a dark page when no host has the file as image or video", async () => {
   const page = loadPage();
   await fire(page.shown(), "error");
   await fire(page.shown(), "error");
@@ -156,6 +156,8 @@ test("shows Bluesky's answer when no host has the file as image or video", async
   assert.equal(page.shown().tag, "pre");
   assert.equal(page.shown().textContent, blueskyError);
   assert.deepEqual(page.document.body.style, {});
+  assert.equal(page.shown().style.color, "#ffffff");
+  assert.equal(page.document.documentElement.style.background, "#0e0e0e");
   assert.equal(page.document.title, "bafyimage");
 });
 

@@ -71,7 +71,9 @@ async function showAnswer() {
   const text = await blueskyAnswer().catch(() => unshowable);
   document.documentElement.removeAttribute("style");
   document.body.removeAttribute("style");
+  document.documentElement.style.background = "#0e0e0e";
   const answer = Object.assign(document.createElement("pre"), { textContent: text });
+  answer.style.color = "#ffffff";
   document.body.replaceChildren(answer);
 }
 

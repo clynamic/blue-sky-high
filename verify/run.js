@@ -649,6 +649,38 @@ async function videoChecks(driver, video) {
   });
 }
 
+async function missingVideoChecks(driver, video) {
+  await check("48 a missing video shows Bluesky's error in light text on a dark page", async () => {
+    await driver.get(video.watch("playlist.m3u8").replace(video.cid, missingCid));
+    const answer = await driver.wait(until.elementLocated(By.css("pre")), 20000);
+    const text = await answer.getText();
+    if (!text.includes("BlobNotFound")) {
+      throw new Error(`page reads ${JSON.stringify(text.slice(0, 80))}`);
+    }
+    const colours = await driver.executeScript(
+      `
+      const colourOf = (element, name) => getComputedStyle(element)[name];
+      const clear = "rgba(0, 0, 0, 0)";
+      const body = colourOf(document.body, "backgroundColor");
+      return {
+        text: colourOf(arguments[0], "color"),
+        page: body === clear ? colourOf(document.documentElement, "backgroundColor") : body,
+      };
+    `,
+      answer,
+    );
+    const brightness = (colour) =>
+      colour
+        .match(/\d+/g)
+        .slice(0, 3)
+        .reduce((sum, part) => sum + Number(part), 0) / 3;
+    if (brightness(colours.text) - brightness(colours.page) < 125) {
+      throw new Error(`${colours.text} text on a ${colours.page} page`);
+    }
+    return `${colours.text} on ${colours.page}`;
+  });
+}
+
 async function expiredVideoChecks(driver) {
   await check("45 a video skipped ahead after its storage link expired keeps playing", async () => {
     await driver.get(
@@ -770,6 +802,7 @@ async function main() {
   try {
     await imageChecks(driver, image);
     await videoChecks(driver, video);
+    await missingVideoChecks(driver, video);
     await expiredVideoChecks(driver);
     await linkChecks(driver, image);
     await otherHostChecks(driver);
